@@ -1,0 +1,48 @@
+{
+	"name": "sql_bronze_constructor_standings",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "dw_Formula_uno",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "bronze"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "constructorStandingsId",
+				"type": "varchar"
+			},
+			{
+				"name": "raceId",
+				"type": "varchar"
+			},
+			{
+				"name": "constructorId",
+				"type": "varchar"
+			},
+			{
+				"name": "points",
+				"type": "varchar"
+			},
+			{
+				"name": "position",
+				"type": "varchar"
+			},
+			{
+				"name": "positionText",
+				"type": "varchar"
+			},
+			{
+				"name": "wins",
+				"type": "varchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "bronze",
+			"table": "constructor_standings"
+		}
+	}
+}
