@@ -1,0 +1,97 @@
+{
+	"name": "df_silver_driver_standings",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_driver_standings",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_driver_standings",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverStandingsId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          points as string,",
+				"          position as string,",
+				"          positionText as string,",
+				"          wins as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(driver_standings_id = toInteger(iif(driverStandingsId == '\\\\N', toString(null()), driverStandingsId)),",
+				"          race_id = toInteger(iif(raceId == '\\\\N', toString(null()), raceId)),",
+				"          driver_id = toInteger(iif(driverId == '\\\\N', toString(null()), driverId)),",
+				"          points = toDecimal(iif(points == '\\\\N', toString(null()), points), 8, 2),",
+				"          position = toShort(iif(position == '\\\\N', toString(null()), position)),",
+				"          position_text = iif(positionText == '\\\\N', toString(null()), positionText),",
+				"          wins = toShort(iif(wins == '\\\\N', toString(null()), wins))) ~> derivedColumn",
+				"derivedColumn filter(!isNull(driver_standings_id) &&",
+				"  !isNull(race_id) &&",
+				"  !isNull(driver_id) &&",
+				"  !isNull(points) &&",
+				"  !isNull(position) &&",
+				"  !isNull(position_text) &&",
+				"  !isNull(wins)) ~> filter",
+				"filter sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_standings_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          points as decimal(8,2),",
+				"          position as integer,",
+				"          position_text as string,",
+				"          wins as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          driver_standings_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          points,",
+				"          position,",
+				"          position_text,",
+				"          wins",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

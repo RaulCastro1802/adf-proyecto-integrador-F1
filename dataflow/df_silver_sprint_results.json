@@ -1,0 +1,136 @@
+{
+	"name": "df_silver_sprint_results",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_sprint_results",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_sprint_results",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          resultId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          constructorId as string,",
+				"          number as string,",
+				"          grid as string,",
+				"          position as string,",
+				"          positionText as string,",
+				"          positionOrder as string,",
+				"          points as string,",
+				"          laps as string,",
+				"          time as string,",
+				"          milliseconds as string,",
+				"          fastestLap as string,",
+				"          fastestLapTime as string,",
+				"          statusId as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(sprint_result_id = toInteger(iif(resultId == '\\\\N', toString(null()), resultId)),",
+				"          race_id = toInteger(iif(raceId == '\\\\N', toString(null()), raceId)),",
+				"          driver_id = toInteger(iif(driverId == '\\\\N', toString(null()), driverId)),",
+				"          constructor_id = toInteger(iif(constructorId == '\\\\N', toString(null()), constructorId)),",
+				"          number = toShort(iif(number == '\\\\N', toString(null()), number)),",
+				"          grid = toShort(iif(grid == '\\\\N', toString(null()), grid)),",
+				"          position = toShort(iif(position == '\\\\N', toString(null()), position)),",
+				"          position_text = iif(positionText == '\\\\N', toString(null()), positionText),",
+				"          position_order = toShort(iif(positionOrder == '\\\\N', toString(null()), positionOrder)),",
+				"          points = toDecimal(iif(points == '\\\\N', toString(null()), points), 8, 2),",
+				"          laps = toShort(iif(laps == '\\\\N', toString(null()), laps)),",
+				"          sprint_time = iif(time == '\\\\N', toString(null()), time),",
+				"          milliseconds = toLong(iif(milliseconds == '\\\\N', toString(null()), milliseconds)),",
+				"          fastest_lap = toShort(iif(fastestLap == '\\\\N', toString(null()), fastestLap)),",
+				"          fastest_lap_time = iif(fastestLapTime == '\\\\N', toString(null()), fastestLapTime),",
+				"          status_id = toInteger(iif(statusId == '\\\\N', toString(null()), statusId))) ~> derivedColumn",
+				"derivedColumn filter(!isNull(sprint_result_id) &&",
+				"  !isNull(race_id) &&",
+				"  !isNull(driver_id) &&",
+				"  !isNull(constructor_id) &&",
+				"  !isNull(grid) &&",
+				"  !isNull(position_text) &&",
+				"  !isNull(position_order) &&",
+				"  !isNull(points) &&",
+				"  !isNull(laps) &&",
+				"  !isNull(status_id)) ~> filter",
+				"filter sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          sprint_result_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          number as integer,",
+				"          grid as integer,",
+				"          position as integer,",
+				"          position_text as string,",
+				"          position_order as integer,",
+				"          points as decimal(8,2),",
+				"          laps as integer,",
+				"          sprint_time as string,",
+				"          milliseconds as long,",
+				"          fastest_lap as integer,",
+				"          fastest_lap_time as string,",
+				"          status_id as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          sprint_result_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          number,",
+				"          grid,",
+				"          position,",
+				"          position_text,",
+				"          position_order,",
+				"          points,",
+				"          laps,",
+				"          sprint_time,",
+				"          milliseconds,",
+				"          fastest_lap,",
+				"          fastest_lap_time,",
+				"          status_id",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

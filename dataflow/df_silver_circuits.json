@@ -1,0 +1,101 @@
+{
+	"name": "df_silver_circuits",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_circuits",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_circuits",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          circuitId as string,",
+				"          circuitRef as string,",
+				"          name as string,",
+				"          location as string,",
+				"          country as string,",
+				"          lat as string,",
+				"          lng as string,",
+				"          alt as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(circuit_id = toInteger(iif(circuitId == '\\\\N', toString(null()), circuitId)),",
+				"          circuit_ref = iif(circuitRef == '\\\\N', toString(null()), circuitRef),",
+				"          name = iif(name == '\\\\N', toString(null()), name),",
+				"          location = iif(location == '\\\\N', toString(null()), location),",
+				"          country = iif(country == '\\\\N', toString(null()), country),",
+				"          latitude = toDecimal(iif(lat == '\\\\N', toString(null()), lat), 9, 6),",
+				"          longitude = toDecimal(iif(lng == '\\\\N', toString(null()), lng), 9, 6),",
+				"          altitude_m = toInteger(iif(alt == '\\\\N', toString(null()), alt)),",
+				"          url = iif(url == '\\\\N', toString(null()), url)) ~> derivedColumn",
+				"derivedColumn filter(!isNull(circuit_id) &&",
+				"  !isNull(circuit_ref) &&",
+				"  !isNull(name)) ~> filter",
+				"filter sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          circuit_id as integer,",
+				"          circuit_ref as string,",
+				"          name as string,",
+				"          location as string,",
+				"          country as string,",
+				"          latitude as decimal(9,6),",
+				"          longitude as decimal(9,6),",
+				"          altitude_m as integer,",
+				"          url as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          circuit_id,",
+				"          circuit_ref,",
+				"          name,",
+				"          location,",
+				"          country,",
+				"          latitude,",
+				"          longitude,",
+				"          altitude_m,",
+				"          url",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

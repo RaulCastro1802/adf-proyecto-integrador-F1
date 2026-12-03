@@ -1,0 +1,103 @@
+{
+	"name": "df_silver_qualifying",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          qualifyId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          constructorId as string,",
+				"          number as string,",
+				"          position as string,",
+				"          q1 as string,",
+				"          q2 as string,",
+				"          q3 as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(qualify_id = toInteger(iif(qualifyId == '\\\\N', toString(null()), qualifyId)),",
+				"          race_id = toInteger(iif(raceId == '\\\\N', toString(null()), raceId)),",
+				"          driver_id = toInteger(iif(driverId == '\\\\N', toString(null()), driverId)),",
+				"          constructor_id = toInteger(iif(constructorId == '\\\\N', toString(null()), constructorId)),",
+				"          car_number = toShort(iif(number == '\\\\N', toString(null()), number)),",
+				"          position = toShort(iif(position == '\\\\N', toString(null()), position)),",
+				"          q1 = iif(q1 == '\\\\N', toString(null()), q1),",
+				"          q2 = iif(q2 == '\\\\N', toString(null()), q2),",
+				"          q3 = iif(q3 == '\\\\N', toString(null()), q3)) ~> derivedColumn",
+				"derivedColumn filter(!isNull(qualify_id) &&",
+				"  !isNull(race_id) &&",
+				"  !isNull(driver_id) &&",
+				"  !isNull(constructor_id) &&",
+				"  !isNull(position)) ~> filter",
+				"filter sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          qualify_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          car_number as integer,",
+				"          position as integer,",
+				"          q1 as string,",
+				"          q2 as string,",
+				"          q3 as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          qualify_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          car_number,",
+				"          position,",
+				"          q1,",
+				"          q2,",
+				"          q3",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

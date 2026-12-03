@@ -1,0 +1,29 @@
+{
+	"name": "sql_silver_status",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "dw_Formula_uno",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "silver"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "status_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "status_description",
+				"type": "varchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "silver",
+			"table": "status"
+		}
+	}
+}

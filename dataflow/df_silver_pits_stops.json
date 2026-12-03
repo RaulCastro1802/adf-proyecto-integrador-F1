@@ -1,0 +1,103 @@
+{
+	"name": "df_silver_pits_stops",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				},
+				{
+					"name": "aggregate"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(race_id = toInteger(iif(raceId == '\\\\N', toString(null()), raceId)),",
+				"          driver_id = toInteger(iif(driverId == '\\\\N', toString(null()), driverId)),",
+				"          stop_number = toShort(iif(stop == '\\\\N', toString(null()), stop)),",
+				"          lap = toShort(iif(lap == '\\\\N', toString(null()), lap)),",
+				"          stop_time = iif(time == '\\\\N', toString(null()), time),",
+				"          duration_seconds = toDecimal(toLong(iif(milliseconds == '\\\\N', toString(null()), milliseconds)) / 1000.0, 9, 3),",
+				"          milliseconds = toInteger(iif(milliseconds == '\\\\N', toString(null()), milliseconds))) ~> derivedColumn",
+				"derivedColumn filter(!isNull(race_id) &&",
+				"  !isNull(driver_id) &&",
+				"  !isNull(stop_number) &&",
+				"  !isNull(lap) &&",
+				"  !isNull(duration_seconds) &&",
+				"  !isNull(milliseconds)) ~> filter",
+				"filter aggregate(groupBy(race_id,",
+				"          driver_id,",
+				"          stop_number),",
+				"     each(match(!in(['race_id','driver_id','stop_number'],name)), $$ = first($$))) ~> aggregate",
+				"aggregate sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          stop_number as integer,",
+				"          lap as integer,",
+				"          stop_time as timestamp,",
+				"          duration_seconds as decimal(9,3),",
+				"          milliseconds as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          stop_number,",
+				"          lap,",
+				"          stop_time,",
+				"          duration_seconds,",
+				"          milliseconds",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

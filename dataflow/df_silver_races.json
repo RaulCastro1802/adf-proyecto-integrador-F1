@@ -1,0 +1,140 @@
+{
+	"name": "df_silver_races",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_races",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          year as string,",
+				"          round as string,",
+				"          circuitId as string,",
+				"          name as string,",
+				"          date as string,",
+				"          time as string,",
+				"          url as string,",
+				"          fp1_date as string,",
+				"          fp1_time as string,",
+				"          fp2_date as string,",
+				"          fp2_time as string,",
+				"          fp3_date as string,",
+				"          fp3_time as string,",
+				"          quali_date as string,",
+				"          quali_time as string,",
+				"          sprint_date as string,",
+				"          sprint_time as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(race_id = toInteger(iif(raceId == '\\\\N', toString(null()), raceId)),",
+				"          year = toShort(iif(year == '\\\\N', toString(null()), year)),",
+				"          round = toShort(iif(round == '\\\\N', toString(null()), round)),",
+				"          circuit_id = toInteger(iif(circuitId == '\\\\N', toString(null()), circuitId)),",
+				"          name = iif(name == '\\\\N', toString(null()), name),",
+				"          date = toDate(iif(date == '\\\\N', toString(null()), date), 'yyyy-MM-dd'),",
+				"          time = iif(time == '\\\\N', toString(null()), time),",
+				"          url = iif(url == '\\\\N', toString(null()), url),",
+				"          fp1_date = toDate(iif(fp1_date == '\\\\N', toString(null()), fp1_date), 'yyyy-MM-dd'),",
+				"          fp1_time = iif(fp1_time == '\\\\N', toString(null()), fp1_time),",
+				"          fp2_date = toDate(iif(fp2_date == '\\\\N', toString(null()), fp2_date), 'yyyy-MM-dd'),",
+				"          fp2_time = iif(fp2_time == '\\\\N', toString(null()), fp2_time),",
+				"          fp3_date = toDate(iif(fp3_date == '\\\\N', toString(null()), fp3_date), 'yyyy-MM-dd'),",
+				"          fp3_time = iif(fp3_time == '\\\\N', toString(null()), fp3_time),",
+				"          quali_date = toDate(iif(quali_date == '\\\\N', toString(null()), quali_date), 'yyyy-MM-dd'),",
+				"          quali_time = iif(quali_time == '\\\\N', toString(null()), quali_time),",
+				"          sprint_date = toDate(iif(sprint_date == '\\\\N', toString(null()), sprint_date), 'yyyy-MM-dd'),",
+				"          sprint_time = iif(sprint_time == '\\\\N', toString(null()), sprint_time)) ~> derivedColumn",
+				"derivedColumn filter(!isNull(race_id) &&",
+				"  !isNull(year) &&",
+				"  !isNull(round) &&",
+				"  !isNull(circuit_id) &&",
+				"  !isNull(name) &&",
+				"  !isNull(date)) ~> filter",
+				"filter sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          year as integer,",
+				"          round as integer,",
+				"          circuit_id as integer,",
+				"          name as string,",
+				"          date as date,",
+				"          time as timestamp,",
+				"          url as string,",
+				"          fp1_date as date,",
+				"          fp1_time as timestamp,",
+				"          fp2_date as date,",
+				"          fp2_time as timestamp,",
+				"          fp3_date as date,",
+				"          fp3_time as timestamp,",
+				"          quali_date as date,",
+				"          quali_time as timestamp,",
+				"          sprint_date as date,",
+				"          sprint_time as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          year,",
+				"          round,",
+				"          circuit_id,",
+				"          name,",
+				"          date,",
+				"          time,",
+				"          url,",
+				"          fp1_date,",
+				"          fp1_time,",
+				"          fp2_date,",
+				"          fp2_time,",
+				"          fp3_date,",
+				"          fp3_time,",
+				"          quali_date,",
+				"          quali_time,",
+				"          sprint_date,",
+				"          sprint_time",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

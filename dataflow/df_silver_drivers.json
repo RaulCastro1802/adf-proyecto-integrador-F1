@@ -1,0 +1,107 @@
+{
+	"name": "df_silver_drivers",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "filter"
+				},
+				{
+					"name": "aggregate"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source",
+				"source derive(driver_id = toInteger(iif(driverId == '\\\\N', toString(null()), driverId)),",
+				"          driver_ref = iif(driverRef == '\\\\N', toString(null()), driverRef),",
+				"          number = toShort(iif(number == '\\\\N', toString(null()), number)),",
+				"          code = iif(code == '\\\\N', toString(null()), code),",
+				"          forename = iif(forename == '\\\\N', toString(null()), forename),",
+				"          surname = iif(surname == '\\\\N', toString(null()), surname),",
+				"          dob = toDate(iif(dob == '\\\\N', toString(null()), dob), 'yyyy-MM-dd'),",
+				"          nationality = iif(nationality == '\\\\N', toString(null()), nationality),",
+				"          url = iif(url == '\\\\N', toString(null()), url)) ~> derivedColumn",
+				"derivedColumn filter(!isNull(driver_id) &&",
+				"  !isNull(driver_ref) &&",
+				"  !isNull(forename) &&",
+				"  !isNull(surname)) ~> filter",
+				"filter aggregate(groupBy(driver_id),",
+				"     each(match(!in(['driver_id'],name)), $$ = first($$))) ~> aggregate",
+				"aggregate sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          number as integer,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as date,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          driver_id,",
+				"          driver_ref,",
+				"          number,",
+				"          code,",
+				"          forename,",
+				"          surname,",
+				"          dob,",
+				"          nationality,",
+				"          url",
+				"     ),",
+				"     schemaName: 'silver',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}
