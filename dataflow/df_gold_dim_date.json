@@ -1,0 +1,106 @@
+{
+	"name": "df_gold_dim_date",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_date",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "aggregate"
+				},
+				{
+					"name": "alterRow"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_id as integer,",
+				"          year as short,",
+				"          round as short,",
+				"          circuit_id as integer,",
+				"          name as string,",
+				"          date as date,",
+				"          time as string,",
+				"          url as string,",
+				"          fp1_date as date,",
+				"          fp1_time as string,",
+				"          fp2_date as date,",
+				"          fp2_time as string,",
+				"          fp3_date as date,",
+				"          fp3_time as string,",
+				"          quali_date as date,",
+				"          quali_time as string,",
+				"          sprint_date as date,",
+				"          sprint_time as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT [race_id], [year], [round], [circuit_id], [name], [date], [time], [url], [fp1_date], [fp1_time], [fp2_date], [fp2_time], [fp3_date], [fp3_time], [quali_date], [quali_time], [sprint_date], [sprint_time] FROM silver.races',",
+				"     format: 'query') ~> source",
+				"source aggregate(groupBy(date_sk = toInteger(toString(date,'yyyyMMdd'))),",
+				"     full_date = first(date),",
+				"          year = first(year(date)),",
+				"          decade = first(toString(year(date) - year(date) % 10) + 's'),",
+				"          quarter = first(toInteger(ceil(month(date) / 3.0))),",
+				"          month = first(month(date)),",
+				"          month_name = first(toString(date, 'MMMM')),",
+				"          day_of_week = first(toString(date, 'EEEE'))) ~> aggregate",
+				"aggregate alterRow(upsertIf(true())) ~> alterRow",
+				"alterRow sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          date_sk as integer,",
+				"          full_date as date,",
+				"          year as integer,",
+				"          decade as string,",
+				"          quarter as integer,",
+				"          month as integer,",
+				"          month_name as string,",
+				"          day_of_week as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:true,",
+				"     upsertable:true,",
+				"     keys:['date_sk'],",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          date_sk,",
+				"          full_date,",
+				"          year,",
+				"          decade,",
+				"          quarter,",
+				"          month,",
+				"          month_name,",
+				"          day_of_week",
+				"     ),",
+				"     schemaName: 'gold',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}

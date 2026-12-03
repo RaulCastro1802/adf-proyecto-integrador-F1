@@ -1,0 +1,217 @@
+{
+	"name": "df_gold_fact_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "source"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_silver_results",
+						"type": "DatasetReference"
+					},
+					"name": "results"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_race",
+						"type": "DatasetReference"
+					},
+					"name": "dimRace"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_driver",
+						"type": "DatasetReference"
+					},
+					"name": "dimDriver"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_constructor",
+						"type": "DatasetReference"
+					},
+					"name": "dimConstructor"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_circuit",
+						"type": "DatasetReference"
+					},
+					"name": "dimCircuit"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "gold_fact_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "sink"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filter"
+				},
+				{
+					"name": "join1"
+				},
+				{
+					"name": "join2"
+				},
+				{
+					"name": "join3"
+				},
+				{
+					"name": "join4"
+				},
+				{
+					"name": "join5"
+				},
+				{
+					"name": "derivedColumn"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          stop_number as short,",
+				"          lap as short,",
+				"          stop_time as string,",
+				"          duration_seconds as decimal(9,3),",
+				"          milliseconds as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT [race_id], [driver_id], [stop_number], [lap], [stop_time], [duration_seconds], [milliseconds] FROM silver.pit_stops',",
+				"     format: 'query') ~> source",
+				"source(output(",
+				"          res_race_id as integer,",
+				"          res_driver_id as integer,",
+				"          constructor_id as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT race_id AS res_race_id, driver_id AS res_driver_id, constructor_id FROM silver.results',",
+				"     format: 'query') ~> results",
+				"source(output(",
+				"          race_key as integer,",
+				"          race_sk as integer,",
+				"          race_date as date,",
+				"          circuit_id as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT r.race_id AS race_key, r.race_sk, r.race_date, s.circuit_id FROM gold.dim_race r JOIN silver.races s ON s.race_id = r.race_id',",
+				"     format: 'query') ~> dimRace",
+				"source(output(",
+				"          driver_key as integer,",
+				"          driver_sk as integer,",
+				"          dob as date",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT driver_id AS driver_key, driver_sk, dob FROM gold.dim_driver',",
+				"     format: 'query') ~> dimDriver",
+				"source(output(",
+				"          constructor_key as integer,",
+				"          constructor_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT constructor_id AS constructor_key, constructor_sk FROM gold.dim_constructor',",
+				"     format: 'query') ~> dimConstructor",
+				"source(output(",
+				"          circuit_key as integer,",
+				"          circuit_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT circuit_id AS circuit_key, circuit_sk FROM gold.dim_circuit',",
+				"     format: 'query') ~> dimCircuit",
+				"source filter(milliseconds > 0 && lap >= 1 && stop_number >= 1) ~> filter",
+				"filter, results join(race_id == res_race_id",
+				"     && driver_id == res_driver_id,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1",
+				"join1, dimRace join(race_id == race_key,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join2",
+				"join2, dimDriver join(driver_id == driver_key,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join3",
+				"join3, dimConstructor join(constructor_id == constructor_key,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join4",
+				"join4, dimCircuit join(circuit_id == circuit_key,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join5",
+				"join5 derive(date_sk = toInteger(toString(race_date, 'yyyyMMdd'))) ~> derivedColumn",
+				"derivedColumn sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          pit_stop_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          stop_number,",
+				"          lap_number = lap,",
+				"          duration_ms = milliseconds,",
+				"          duration_sec = duration_seconds",
+				"     ),",
+				"     schemaName: 'gold',",
+				"     store: 'sqlserver') ~> sink"
+			]
+		}
+	}
+}
